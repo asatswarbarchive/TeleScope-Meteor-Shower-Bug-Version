@@ -1,0 +1,2974 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>TeleScope - Instant Telegram Discovery</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        *:not(.search-input, .reg-input) {
+            caret-color: transparent !important;
+        }
+
+        .search-input, .reg-input {
+            caret-color: auto !important;
+        }
+
+        .user-avatar, .profile-avatar, .logo-icon {
+            user-select: none !important;
+            -webkit-user-select: none !important;
+            -moz-user-select: none !important;
+            -ms-user-select: none !important;
+        }
+
+        .close-button {
+            user-select: none !important;
+            -webkit-user-select: none !important;
+            -moz-user-select: none !important;
+            -ms-user-select: none !important;
+        }
+
+        body {
+            min-height: 100vh;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+            padding: 20px;
+            background: #1e3c72; /* Fallback background to prevent white flashing */
+        }
+
+        /* Enhanced cosmic background layers - improved coverage */
+        .cosmic-background {
+            position: fixed;
+            top: -20%;
+            left: -20%;
+            width: 140%;
+            height: 140%;
+            z-index: -1;
+            overflow: hidden;
+        }
+
+        /* 4. Устранение стыков между фонами */
+        .cosmic-background::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, 
+                #1e3c72 0%, 
+                #2a5298 20%, 
+                #1c3d8f 40%, 
+                #2563eb 60%, 
+                #4c1d95 80%, 
+                #7e22ce 100%);
+            z-index: -2;
+            opacity: 0.8;
+        }
+
+        .bg-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            transition: all 3.2s cubic-bezier(0.16, 1, 0.3, 1);
+            will-change: transform, opacity;
+        }
+
+        .search-bg {
+            background: 
+                radial-gradient(ellipse at 20% 20%, rgba(139, 92, 246, 0.9) 0%, transparent 55%),
+                radial-gradient(ellipse at 80% 80%, rgba(59, 130, 246, 0.7) 0%, transparent 55%),
+                radial-gradient(ellipse at 50% 50%, rgba(99, 102, 241, 0.3) 0%, transparent 70%),
+                linear-gradient(135deg, #1e3c72 0%, #2a5298 25%, #4c1d95 50%, #6366f1 75%, #7e22ce 100%);
+            opacity: 1;
+            transform: translateY(0) scale(1) rotate(0deg);
+            filter: blur(0px);
+        }
+
+        .regdate-bg {
+            background: 	
+                radial-gradient(ellipse at 30% 30%, rgba(30, 64, 175, 1) 0%, transparent 45%),
+                radial-gradient(ellipse at 70% 70%, rgba(30, 58, 138, 0.8) 0%, transparent 55%),
+                radial-gradient(ellipse at 50% 10%, rgba(59, 130, 246, 0.5) 0%, transparent 65%),
+                radial-gradient(ellipse at 20% 80%, rgba(37, 99, 235, 0.4) 0%, transparent 60%),
+                linear-gradient(135deg, #0c1220 0%, #1a3570 15%, #1c3d8f 35%, #2563eb 55%, #3b82f6 70%, #1a3570 85%, #0c1220 100%);
+            opacity: 0;
+            transform: translateY(-130vh) scale(1.4) rotate(-4deg);
+            filter: blur(0px);
+        }
+
+        .bg-layer::before {
+            content: '';
+            position: absolute;
+            top: -100px;
+            left: -100px;
+            right: -100px;
+            bottom: -100px;
+            background: inherit;
+            z-index: -1;
+            filter: blur(70px);
+            opacity: 0.9;
+        }
+
+        /* Плавные переходы с размытием для устранения стыков */
+        body.transitioning-to-regdate .search-bg {
+            opacity: 0;
+            transform: translateY(130vh) scale(0.6) rotate(4deg);
+            filter: blur(25px);
+        }
+
+        body.transitioning-to-regdate .regdate-bg {
+            opacity: 1;
+            transform: translateY(0) scale(1) rotate(0deg);
+            filter: blur(0px);
+        }
+
+        body.transitioning-to-search .search-bg {
+            opacity: 1;
+            transform: translateY(0) scale(1) rotate(0deg);
+            filter: blur(0px);
+        }
+
+        body.transitioning-to-search .regdate-bg {
+            opacity: 0;
+            transform: translateY(-130vh) scale(1.4) rotate(-4deg);
+            filter: blur(25px);
+        }
+
+        body.transitioning-to-regdate::after,
+        body.transitioning-to-search::after {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(ellipse at center, 
+                rgba(59, 130, 246, 0.3) 0%, 
+                rgba(30, 58, 138, 0.4) 50%, 
+                rgba(126, 34, 206, 0.3) 100%);
+            z-index: -5;
+            opacity: 1;
+            transition: opacity 1.5s ease;
+        }
+
+        /* Дополнительный слой для предотвращения белого фона */
+        body::before {
+            content: '';
+            position: fixed;
+            top: -100px;
+            left: -100px;
+            right: -100px;
+            bottom: -100px;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 50%, #7e22ce 100%);
+            z-index: -10;
+        }
+
+        /* Enhanced cosmic transition effects */
+        .transition-stars {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+            z-index: 15;
+            opacity: 0;
+            transition: opacity 1s ease;
+        }
+
+        .transition-stars.active {
+            opacity: 1;
+        }
+
+        .transition-star {
+            position: absolute;
+            background: white;
+            border-radius: 50%;
+            animation: cosmicTransit 2.8s ease-out forwards;
+        }
+
+        /* Cosmic wind streams */
+        .cosmic-wind {
+            position: absolute;
+            width: 3px;
+            height: 100px;
+            background: linear-gradient(to bottom, 
+                transparent 0%, 
+                rgba(255, 255, 255, 0.9) 15%, 
+                rgba(135, 206, 235, 1) 50%, 
+                rgba(255, 255, 255, 0.9) 85%, 
+                transparent 100%);
+            border-radius: 3px;
+            opacity: 0;
+        }
+
+        .cosmic-wind.up {
+            animation: windUp 2.8s ease-out forwards;
+        }
+
+        .cosmic-wind.down {
+            animation: windDown 2.8s ease-out forwards;
+        }
+
+        @keyframes cosmicTransit {
+            0% {
+                opacity: 0;
+                transform: scale(0) translateY(0) rotate(0deg);
+                box-shadow: 0 0 0 rgba(255, 255, 255, 0);
+            }
+            25% {
+                opacity: 0.8;
+                transform: scale(1.2) translateY(-40px) rotate(180deg);
+                box-shadow: 0 0 15px rgba(255, 255, 255, 0.6);
+            }
+            50% {
+                opacity: 1;
+                transform: scale(2) translateY(-80px) rotate(360deg);
+                box-shadow: 0 0 25px rgba(135, 206, 235, 0.9);
+            }
+            75% {
+                opacity: 0.7;
+                transform: scale(1.5) translateY(-120px) rotate(540deg);
+                box-shadow: 0 0 20px rgba(255, 255, 255, 0.4);
+            }
+            100% {
+                opacity: 0;
+                transform: scale(0) translateY(-160px) rotate(720deg);
+                box-shadow: 0 0 0 rgba(255, 255, 255, 0);
+            }
+        }
+
+        @keyframes windUp {
+            0% {
+                opacity: 0;
+                transform: translateY(150vh) scaleY(0.3) rotateZ(5deg);
+                filter: blur(3px);
+            }
+            20% {
+                opacity: 0.6;
+                transform: translateY(80vh) scaleY(1.2) rotateZ(2deg);
+                filter: blur(1px);
+            }
+            40% {
+                opacity: 0.9;
+                transform: translateY(20vh) scaleY(2.5) rotateZ(-1deg);
+                filter: blur(0px);
+            }
+            70% {
+                opacity: 1;
+                transform: translateY(-30vh) scaleY(3) rotateZ(-2deg);
+                filter: blur(0px);
+            }
+            100% {
+                opacity: 0;
+                transform: translateY(-180vh) scaleY(0.2) rotateZ(-5deg);
+                filter: blur(4px);
+            }
+        }
+
+        @keyframes windDown {
+            0% {
+                opacity: 0;
+                transform: translateY(-150vh) scaleY(0.3) rotateZ(-5deg);
+                filter: blur(3px);
+            }
+            20% {
+                opacity: 0.6;
+                transform: translateY(-80vh) scaleY(1.2) rotateZ(-2deg);
+                filter: blur(1px);
+            }
+            40% {
+                opacity: 0.9;
+                transform: translateY(-20vh) scaleY(2.5) rotateZ(1deg);
+                filter: blur(0px);
+            }
+            70% {
+                opacity: 1;
+                transform: translateY(30vh) scaleY(3) rotateZ(2deg);
+                filter: blur(0px);
+            }
+            100% {
+                opacity: 0;
+                transform: translateY(180vh) scaleY(0.2) rotateZ(5deg);
+                filter: blur(4px);
+            }
+        }
+
+        /* Content transition wrapper */
+        .content-transition-wrapper {
+            position: relative;
+            z-index: 10;
+            width: 100%;
+            max-width: 800px;
+            transition: all 2.8s cubic-bezier(0.23, 1, 0.32, 1);
+        }
+
+        /* Enhanced tab switcher */
+        .tab-switcher {
+            position: fixed;
+            top: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 50px;
+            padding: 6px;
+            display: flex;
+            z-index: 100;
+            width: 360px;
+            transition: box-shadow 0.6s ease;
+        }
+
+        body.tg-mobile .tab-switcher {
+            top: 90px;
+        }
+
+        .tab-switcher.transitioning {
+            box-shadow: 0 0 60px rgba(255, 255, 255, 0.5), 0 0 120px rgba(135, 206, 235, 0.4);
+        }
+
+        .tab-option {
+            flex: 1;
+            text-align: center;
+            padding: 12px 24px;
+            color: rgba(255, 255, 255, 0.7);
+            cursor: pointer;
+            border-radius: 44px;
+            font-weight: 500;
+            font-size: 14px;
+            transition: all 0.8s cubic-bezier(0.23, 1, 0.32, 1);
+            position: relative;
+            z-index: 2;
+            white-space: nowrap;
+        }
+
+        .tab-option.disabled {
+            pointer-events: none;
+            opacity: 0.5;
+        }
+
+        .tab-slider {
+            position: absolute;
+            top: 6px;
+            left: 6px;
+            bottom: 6px;
+            width: calc(50% - 6px);
+            background: linear-gradient(135deg, #8b5cf6 0%, #3b82f6 100%);
+            border-radius: 44px;
+            transition: all 2.8s cubic-bezier(0.23, 1, 0.32, 1);
+            z-index: 1;
+            box-shadow: 0 0 20px rgba(139, 92, 246, 0.5);
+        }
+
+        .tab-slider.regdate {
+            transform: translateX(100%);
+            background: linear-gradient(135deg, #1e40af 0%, #1e3a8a 100%);
+            box-shadow: 0 0 20px rgba(30, 64, 175, 0.5);
+        }
+
+        .tab-option.active {
+            color: white;
+            font-weight: 600;
+        }
+
+        /* Background Elements */
+        .bg-particles {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+            opacity: 0.3;
+            transition: all 2.8s cubic-bezier(0.23, 1, 0.32, 1);
+            z-index: 2;
+        }
+
+        .bg-particles.hidden {
+            opacity: 0;
+            transform: translateY(-140vh) scale(0.6);
+        }
+
+        .particle {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            background: white;
+            border-radius: 50%;
+            animation: float 15s infinite ease-in-out;
+        }
+
+        @keyframes float {
+            0%, 100% {
+                transform: translateY(0) translateX(0);
+                opacity: 0;
+            }
+            10% {
+                opacity: 0.8;
+            }
+            90% {
+                opacity: 0.8;
+            }
+            50% {
+                transform: translateY(-100px) translateX(50px);
+            }
+        }
+
+        /* Stars and comets */
+        .stars-container {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+            opacity: 0;
+            transition: all 2.8s cubic-bezier(0.23, 1, 0.32, 1);
+            z-index: 2;
+            transform: translateY(140vh) scale(1.4);
+        }
+
+        .stars-container.active {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+
+        .particle {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            background: white;
+            border-radius: 50%;
+            animation: float 15s infinite ease-in-out;
+        }
+
+        @keyframes float {
+            0%, 100% {
+                transform: translateY(0) translateX(0);
+                opacity: 0;
+            }
+            10% {
+                opacity: 0.8;
+            }
+            90% {
+                opacity: 0.8;
+            }
+            50% {
+                transform: translateY(-100px) translateX(50px);
+            }
+        }
+
+        .star {
+            position: absolute;
+            background: white;
+            border-radius: 50%;
+            animation: twinkle 3s infinite ease-in-out;
+        }
+
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.3; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.2); }
+        }
+
+        .comet {
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            background: radial-gradient(circle, #ffffff 0%, #87ceeb 70%, #4682b4 100%);
+            border-radius: 50%;
+            box-shadow: 0 0 15px 5px rgba(255, 255, 255, 0.9), 0 0 25px 8px rgba(135, 206, 235, 0.5);
+        }
+
+        .comet::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+
+        .comet.right::after {
+            right: 8px;
+            width: 120px;
+            height: 4px;
+            background: linear-gradient(to left, 
+                rgba(255,255,255,0.9) 0%, 
+                rgba(135, 206, 235, 0.8) 20%, 
+                rgba(70, 130, 180, 0.6) 40%, 
+                rgba(25, 25, 112, 0.4) 70%, 
+                transparent 100%);
+            border-radius: 4px;
+            box-shadow: 0 0 10px rgba(135, 206, 235, 0.6);
+        }
+
+        .comet.left::after {
+            left: 8px;
+            width: 120px;
+            height: 4px;
+            background: linear-gradient(to right, 
+                rgba(255,255,255,0.9) 0%, 
+                rgba(135, 206, 235, 0.8) 20%, 
+                rgba(70, 130, 180, 0.6) 40%, 
+                rgba(25, 25, 112, 0.4) 70%, 
+                transparent 100%);
+            border-radius: 4px;
+            box-shadow: 0 0 10px rgba(135, 206, 235, 0.6);
+        }
+
+        @keyframes comet-right {
+            0% {
+                transform: translate(0, 0) rotate(45deg);
+                opacity: 0;
+            }
+            10% {
+                opacity: 1;
+            }
+            90% {
+                opacity: 1;
+            }
+            100% {
+                transform: translate(300vw, 300vh) rotate(45deg);
+                opacity: 0;
+            }
+        }
+
+        @keyframes comet-left {
+            0% {
+                transform: translate(0, 0) rotate(-45deg);
+                opacity: 0;
+            }
+            10% {
+                opacity: 1;
+            }
+            90% {
+                opacity: 1;
+            }
+            100% {
+                transform: translate(-300vw, 300vh) rotate(-45deg);
+                opacity: 0;
+            }
+        }
+
+        /* Content Container */
+        .content-container {
+            position: relative;
+            z-index: 10;
+            width: 100%;
+            max-width: 800px;
+        }
+
+        /* Search Mode Styles */
+        .search-mode-content {
+            display: block;
+            text-align: center;
+            opacity: 1;
+            transform: translateY(0) scale(1);
+            transition: all 2.8s cubic-bezier(0.23, 1, 0.32, 1);
+        }
+
+        .search-mode-content.hidden {
+            opacity: 0;
+            transform: translateY(-100px) scale(0.85);
+            pointer-events: none;
+        }
+
+        /* 2. Синхронизация логотипа и текста с search-box */
+        .search-mode-content.hidden .logo {
+            transform: translateY(-30px) scale(0.9);
+            opacity: 0;
+            transition: all 0.5s ease;
+            transition-delay: 0s;
+        }
+
+        .search-mode-content:not(.hidden) .logo {
+            transform: translateY(0) scale(1);
+            opacity: 1;
+            transition: all 1.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+            transition-delay: 1.15s;
+        }
+
+        .search-mode-content.hidden .tagline {
+            transform: translateY(-20px);
+            opacity: 0;
+            transition: all 0.5s ease;
+            transition-delay: 0s;
+        }
+
+        .search-mode-content:not(.hidden) .tagline {
+            transform: translateY(0);
+            opacity: 1;
+            transition: all 1.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+            transition-delay: 1.15s;
+        }
+
+        .logo {
+            font-size: 48px;
+            font-weight: 900;
+            color: white;
+            margin-bottom: 8px;
+            letter-spacing: -2px;
+            text-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            animation: glow 3s ease-in-out infinite;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+        }
+
+        .logo-icon {
+            width: 48px;
+            height: 48px;
+            background: linear-gradient(135deg, #fff 0%, rgba(255,255,255,0.8) 100%);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+        }
+
+        @keyframes glow {
+            0%, 100% { 
+                text-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+                filter: brightness(1);
+            }
+            50% { 
+                text-shadow: 0 4px 20px rgba(255, 255, 255, 0.3);
+                filter: brightness(1.1);
+            }
+        }
+
+        .tagline {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 16px;
+            margin-bottom: 32px;
+            font-weight: 400;
+            user-select: text;
+            -webkit-user-select: text;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+
+        .search-box {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(20px);
+            border-radius: 24px;
+            padding: 8px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+                        transform 1.2s cubic-bezier(0.34, 1.56, 0.64, 1),
+                        opacity 1.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+            position: relative;
+            overflow: visible;
+            max-width: 420px;
+            margin: 0 auto;
+        }
+
+        .search-mode-content.hidden .search-box {
+            transform: translateY(-30px) scale(0.9);
+            opacity: 0;
+            transition-delay: 0s;
+            transition-duration: 0.5s;
+        }
+
+        .search-mode-content:not(.hidden) .search-box {
+            transform: translateY(0) scale(1);
+            opacity: 1;
+            transition-delay: 1.15s;
+        }
+
+        .search-box:focus-within {
+            background: white;
+            box-shadow: 0 24px 80px rgba(0, 0, 0, 0.4);
+            transform: translateY(-2px);
+        }
+
+        .avatar-wrapper {
+            width: 44px;
+            height: 44px;
+            position: relative;
+            flex-shrink: 0;
+            margin-left: 8px;
+        }
+
+        .user-avatar {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .user-avatar.has-image {
+            animation: avatarPulse 0.4s ease;
+        }
+
+        @keyframes avatarPulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        .user-avatar.deleted {
+            background: linear-gradient(135deg, #94a3b8 0%, #64748b 100%);
+        }
+
+        .user-avatar.no-photo {
+            background: linear-gradient(135deg, #7dd3fc 0%, #2563eb 100%);
+        }
+
+        .user-avatar.error {
+            background: linear-gradient(135deg, #fca5a5 0%, #ef4444 100%);
+        }
+
+        .user-avatar.loading {
+            background: linear-gradient(135deg, #60a5fa 0%, #3b82f6 100%);
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+
+        .user-avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .deleted-icon {
+            width: 24px;
+            height: 24px;
+            opacity: 0.6;
+        }
+
+        .error-icon {
+            color: white;
+            font-size: 24px;
+            font-weight: bold;
+        }
+
+        .loading-icon {
+            width: 24px;
+            height: 24px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-top: 2px solid white;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .search-input {
+            background: none;
+            border: none;
+            outline: none;
+            font-size: 16px;
+            color: #1f2937;
+            flex: 1;
+            padding: 14px 0;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            user-select: text;
+            -webkit-user-select: text;
+            min-width: 0;
+        }
+
+        .search-input::placeholder {
+            color: #94a3b8;
+            font-weight: 400;
+        }
+
+        .search-button {
+            background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
+            border: none;
+            border-radius: 16px;
+            padding: 12px 24px;
+            color: white;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 4px 20px rgba(99, 102, 241, 0.4);
+            white-space: nowrap;
+            flex-shrink: 0;
+            margin-right: 4px;
+        }
+
+        .search-button:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 25px rgba(99, 102, 241, 0.5);
+        }
+
+        .search-button:active {
+            transform: translateY(0);
+        }
+
+        .search-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        /* RegDate Mode Styles */
+        .regdate-mode-content {
+            visibility: hidden;
+            opacity: 0;
+            pointer-events: none;
+            transform: translateY(100px) scale(0.85);
+            transition: all 2.8s cubic-bezier(0.23, 1, 0.32, 1);
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+        }
+
+        .regdate-mode-content.active {
+            visibility: visible;
+            opacity: 1;
+            pointer-events: auto;
+            transform: translateY(0) scale(1);
+        }
+
+        .regdate-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(20px);
+            border-radius: 24px;
+            padding: 32px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            margin: auto;
+            transform: translateY(50px) scale(0.9);
+            opacity: 0;
+            transition: all 1.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .regdate-mode-content.active .regdate-card {
+            transform: translateY(0) scale(1);
+            opacity: 1;
+            transition-delay: 1.15s
+        }
+
+        .regdate-mode-content:not(.active) .regdate-card {
+            transform: translateY(-50px) scale(0.85);
+            opacity: 0;
+            transition-delay: 0s;
+            transition-duration: 0.35s;
+        }
+
+        .regdate-header {
+            display: flex;
+            align-items: flex-start;
+            gap: 24px;
+            margin-bottom: 24px;
+        }
+
+        .regdate-left {
+            flex: 1;
+        }
+
+        .regdate-title {
+            font-size: 32px;
+            font-weight: 700;
+            color: #1f2937;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .reg-input {
+            width: 100%;
+            padding: 14px 16px;
+            border: 2px solid #e5e7eb;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 500;
+            color: #1f2937;
+            background: white;
+            transition: all 0.3s ease;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .reg-input:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+
+        .reg-input::placeholder {
+            color: #9ca3af;
+            font-weight: 400;
+        }
+
+        .get-id-btn {
+            background: linear-gradient(135deg, #1e40af 0%, #1e3a8a 100%);
+            border: none;
+            border-radius: 12px;
+            padding: 12px 20px;
+            color: white;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 20px rgba(30, 64, 175, 0.4);
+            white-space: nowrap;
+        }
+
+        .get-id-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 25px rgba(30, 64, 175, 0.5);
+        }
+
+        .regdate-right {
+            min-width: 200px;
+        }
+
+        .result-item {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 16px;
+        }
+
+        .result-label {
+            font-size: 13px;
+            color: #6b7280;
+            font-weight: 500;
+            margin-bottom: 4px;
+        }
+
+        .result-value {
+            font-size: 18px;
+            font-weight: 700;
+            color: #1f2937;
+            font-family: 'SF Mono', 'Monaco', 'Inconsolata', monospace;
+        }
+
+        .result-subtitle {
+            font-size: 12px;
+            color: #9ca3af;
+            margin-top: 2px;
+        }
+
+        .regdate-results {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+            margin-top: 24px;
+        }
+
+        .result-section {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .result-value .matrix-number {
+            font-family: 'SF Mono', 'Monaco', 'Inconsolata', monospace !important;
+            display: inline;
+        }
+        
+        .matrix-number {
+            display: inline;
+            font-family: 'SF Mono', 'Monaco', 'Inconsolata', monospace !important;
+        }
+
+        .confidence-score {
+            font-size: 24px !important;
+        }
+
+        @keyframes matrix-flicker {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .flickering {
+            animation: matrix-flicker 0.1s ease-in-out;
+        }
+
+        /* Profile Modal */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(20px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+            padding: 20px;
+        }
+
+        .modal-overlay.show {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .profile-modal {
+            background: white;
+            border-radius: 28px;
+            padding: 28px;
+            max-width: 400px;
+            width: 100%;
+            transform: translateY(20px) scale(0.9);
+            transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+            box-shadow: 0 30px 60px rgba(0, 0, 0, 0.3);
+            position: relative;
+        }
+
+        .modal-overlay.show .profile-modal {
+            transform: translateY(0) scale(1);
+        }
+
+        .close-button {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: #f3f4f6;
+            border: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+            color: #6b7280;
+            font-size: 18px;
+            line-height: 1;
+            z-index: 1;
+        }
+
+        .close-button:hover {
+            background: #e5e7eb;
+            transform: rotate(90deg);
+        }
+
+        .close-button:before {
+            content: '\00D7';
+            display: block;
+            font-weight: 300;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            line-height: 36px;
+        }
+
+        .profile-header {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 24px;
+            position: relative;
+        }
+
+        .profile-avatar {
+            width: 88px;
+            height: 88px;
+            border-radius: 50%;
+            overflow: hidden;
+            background: linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%);
+            flex-shrink: 0;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+        }
+
+        .profile-avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .profile-main-info {
+            flex: 1;
+            text-align: left;
+            padding-top: 12px;
+            padding-right: 40px;
+        }
+
+        .profile-name {
+            font-size: 22px;
+            font-weight: 700;
+            color: #1f2937;
+            margin-bottom: 6px;
+            user-select: text;
+            -webkit-user-select: text;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+            hyphens: auto;
+        }
+
+        .profile-details {
+            font-size: 14px;
+            color: #6b7280;
+            user-select: text;
+            -webkit-user-select: text;
+        }
+
+        .profile-bio {
+            background: linear-gradient(135deg, #f9fafb 0%, #f3f4f6 100%);
+            border-radius: 16px;
+            padding: 16px;
+            margin-bottom: 20px;
+            font-size: 14px;
+            color: #4b5563;
+            line-height: 1.6;
+            min-height: 60px;
+            user-select: text;
+            -webkit-user-select: text;
+        }
+
+        .profile-info-item {
+            display: flex;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid #f3f4f6;
+            gap: 12px;
+        }
+
+        .profile-info-item:last-of-type {
+            border-bottom: none;
+        }
+
+        .info-label {
+            font-size: 13px;
+            color: #9ca3af;
+            min-width: 90px;
+            font-weight: 500;
+        }
+
+        .info-value {
+            font-size: 14px;
+            color: #1f2937;
+            font-weight: 600;
+            user-select: text;
+            -webkit-user-select: text;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .id-loading {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            color: #6b7280;
+            font-weight: 400;
+        }
+
+        .id-loading-spinner {
+            width: 12px;
+            height: 12px;
+            border: 1px solid rgba(59, 130, 246, 0.3);
+            border-top: 1px solid #3b82f6;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        .profile-actions {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-top: 24px;
+        }
+
+        .profile-id {
+            flex: 1;
+            font-size: 13px;
+            color: #6b7280;
+            user-select: text;
+            -webkit-user-select: text;
+        }
+
+        .check-date-btn {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            border: none;
+            border-radius: 14px;
+            padding: 11px 18px;
+            color: white;
+            font-weight: 600;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 20px rgba(16, 185, 129, 0.3);
+            white-space: nowrap;
+        }
+
+        .check-date-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 25px rgba(16, 185, 129, 0.4);
+        }
+
+        .status-message {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: white;
+            padding: 14px 24px;
+            border-radius: 14px;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.15);
+            font-size: 14px;
+            font-weight: 500;
+            color: #4b5563;
+            opacity: 0;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            pointer-events: none;
+            z-index: 1001;
+        }
+
+        .status-message.show {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+        }
+
+        .status-message.error {
+            background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);
+            color: #dc2626;
+            border: 1px solid #fca5a5;
+        }
+
+        .status-message.success {
+            background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
+            color: #16a34a;
+            border: 1px solid #86efac;
+        }
+
+        @media (max-width: 768px) {
+            .regdate-header {
+                flex-direction: column;
+                gap: 16px;
+            }
+            
+            .regdate-results {
+                grid-template-columns: 1fr;
+                gap: 16px;
+            }
+            
+            .tab-switcher {
+                width: 280px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .logo {
+                font-size: 40px;
+            }
+            
+            .logo-icon {
+                width: 40px;
+                height: 40px;
+            }
+            
+            .profile-modal, .regdate-card {
+                padding: 24px;
+            }
+        }
+    
+/* === Centering & animation fix (injected) === */
+.content-transition-wrapper {
+    min-height: calc(100vh - 40px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    z-index: 10;
+    width: 100%;
+    max-width: 800px;
+    transition: all 0.6s ease;
+}
+
+/* container fills wrapper */
+.content-container {
+    width: 100%;
+    height: 100%;
+    display: block;
+    box-sizing: border-box;
+}
+
+/* unify behaviour for both modes */
+.search-mode-content,
+.regdate-mode-content {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 0 20px;
+    box-sizing: border-box;
+}
+
+/* default hidden state (uses visibility/opacity so animations work) */
+.search-mode-content.hidden,
+.regdate-mode-content { /* regdate default hidden state handled via .active */
+    opacity: 0;
+    transform: translateY(-20px) scale(0.98);
+    pointer-events: none;
+    visibility: hidden;
+    transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.23,1,0.32,1);
+}
+
+/* visible states */
+.search-mode-content:not(.hidden),
+.regdate-mode-content.active {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+    visibility: visible;
+    transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.23,1,0.32,1);
+}
+
+/* Regdate card sizing so it won't get pushed to the bottom on small screens */
+.regdate-card {
+    width: 100%;
+    max-width: 800px;
+    margin: 0 auto;
+    box-sizing: border-box;
+    max-height: calc(100vh - 160px);
+    overflow: auto;
+}
+/* Small tweak: ensure search-box stays centered inside search-mode */
+.search-mode-content .search-box {
+    margin: 0 auto;
+}
+
+
+/* --- Layout fixes: restore positions from index_fixed.html (centering) --- */
+/* Ensure wrapper centers content similar to body:flex in the old file */
+.content-transition-wrapper {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    min-height: calc(100vh - 80px) !important; /* leaves space for top tab-switcher */
+    width: 100% !important;
+    padding: 20px !important;
+    box-sizing: border-box !important;
+}
+
+/* Keep the inner container sizing consistent */
+.content-container {
+    width: 100% !important;
+    max-width: 800px !important;
+    margin: 0 auto !important;
+    box-sizing: border-box !important;
+}
+
+/* Make both mode blocks use same centering behaviour */
+.search-mode-content,
+.regdate-mode-content {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 100% !important;
+    padding: 0 20px !important;
+    box-sizing: border-box !important;
+    visibility: visible;
+}
+
+/* Use visibility/opacity for animations (don't rely on display:none) */
+.search-mode-content.hidden,
+.regdate-mode-content:not(.active) {
+    opacity: 0;
+    transform: translateY(-20px) scale(0.98);
+    pointer-events: none;
+    visibility: hidden;
+    transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.23,1,0.32,1);
+}
+
+/* Visible states */
+.search-mode-content:not(.hidden),
+.regdate-mode-content.active {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+    visibility: visible;
+    transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.23,1,0.32,1);
+}
+
+/* Ensure search-box stays centered inside search-mode */
+.search-mode-content .search-box {
+    margin: 0 auto !important;
+}
+
+/* Regdate card sizing so it won't get pushed to the bottom */
+.regdate-card {
+    width: 100% !important;
+    max-width: 800px !important;
+    margin: 0 auto !important;
+    box-sizing: border-box !important;
+    max-height: calc(100vh - 160px) !important;
+    overflow: auto;
+}
+
+/* Minor adjustment for top tab collision on very small screens */
+@media (max-height: 640px) {
+    .content-transition-wrapper {
+        min-height: calc(100vh - 140px) !important;
+    }
+}
+
+
+/* --- Strong absolute-centering override (inject v3) --- */
+/* Make wrapper a known-height stage (leave room for top tab-switcher) */
+.content-transition-wrapper {
+    height: calc(100vh - 120px) !important;
+    min-height: 0 !important;
+    display: block !important;
+    position: relative !important;
+    padding: 0 20px !important;
+    box-sizing: border-box !important;
+}
+
+/* Center both mode blocks absolutely so they share same vertical center line */
+.search-mode-content,
+.regdate-mode-content {
+    position: absolute !important;
+    left: 0 !important;
+    right: 0 !important;
+    top: 50% !important;
+    transform: translateY(-50%) !important; /* center */
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 100% !important;
+    padding: 0 20px !important;
+    box-sizing: border-box !important;
+    transition: opacity 0.5s ease, transform 0.5s cubic-bezier(0.23,1,0.32,1) !important;
+    will-change: opacity, transform;
+    z-index: 5 !important;
+}
+
+/* Hidden state - slightly shifted up while centered baseline remains translateY(-50%) */
+.search-mode-content.hidden,
+.regdate-mode-content:not(.active) {
+    opacity: 0 !important;
+    transform: translateY(calc(-50% - 18px)) !important;
+    pointer-events: none !important;
+    visibility: hidden !important;
+}
+
+/* Visible state - exact center */
+.search-mode-content:not(.hidden),
+.regdate-mode-content.active {
+    opacity: 1 !important;
+    transform: translateY(-50%) !important;
+    pointer-events: auto !important;
+    visibility: visible !important;
+}
+
+/* small safety: regdate-card won't overflow viewport */
+.regdate-card {
+    max-height: calc(100vh - 220px) !important;
+    overflow: auto !important;
+    margin: 0 auto !important;
+}
+
+</style>
+</head>
+<body>
+    <!-- Cosmic Background Layers -->
+    <div class="cosmic-background">
+        <div class="bg-layer search-bg"></div>
+        <div class="bg-layer regdate-bg"></div>
+    </div>
+
+    <!-- Transition Effects -->
+    <div class="transition-stars" id="transitionStars"></div>
+
+    <!-- Tab Switcher -->
+    <div class="tab-switcher" id="tabSwitcher">
+        <div class="tab-slider" id="tabSlider"></div>
+        <div class="tab-option active" id="searchTab">Profile Checker</div>
+        <div class="tab-option" id="regdateTab">Registration Date</div>
+    </div>
+
+    <!-- Background Elements -->
+    <div class="bg-particles" id="particles"></div>
+    <div class="stars-container" id="starsContainer"></div>
+    
+    <div class="content-transition-wrapper">
+        <div class="content-container">
+            <!-- Search Mode -->
+            <div class="search-mode-content" id="searchModeContent">
+                <div class="logo">
+                    <div class="logo-icon">
+                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <circle cx="11" cy="11" r="8" stroke="#3b82f6" stroke-width="2"/>
+                            <path d="M21 21L16.65 16.65" stroke="#8b5cf6" stroke-width="2" stroke-linecap="round"/>
+                            <circle cx="11" cy="11" r="3" fill="#3b82f6" opacity="0.3"/>
+                        </svg>
+                    </div>
+                    TeleScope
+                </div>
+                <p class="tagline">Instant Telegram profile discovery</p>
+                
+                <div class="search-box">
+                    <div class="avatar-wrapper" id="avatarWrapper">
+                        <div class="user-avatar deleted" id="searchAvatar">
+                            <svg class="deleted-icon" xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>
+                                <path d='M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2'></path>
+                                <circle cx='12' cy='7' r='4'></circle>
+                            </svg>
+                        </div>
+                    </div>
+                    <input 
+                        type="text" 
+                        class="search-input" 
+                        id="searchInput"
+                        placeholder="Enter @username..."
+                        autocomplete="off"
+                    >
+                    <button class="search-button" id="searchBtn">View Profile</button>
+                </div>
+            </div>
+
+            <!-- RegDate Mode -->
+            <div class="regdate-mode-content" id="regdateModeContent">
+                <div class="regdate-card">
+                    <div class="regdate-header">
+                        <div class="regdate-left">
+                            <div class="regdate-title">
+                                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                    <circle cx="11" cy="11" r="8" stroke="#1e3a8a" stroke-width="2"/>
+                                    <path d="M21 21L16.65 16.65" stroke="#1e3a8a" stroke-width="2" stroke-linecap="round"/>
+                                    <circle cx="11" cy="11" r="3" fill="#1e40af" opacity="0.7"/>
+                                </svg>
+                                TeleScope
+                            </div>
+                            <input 
+                                type="text" 
+                                class="reg-input" 
+                                id="regInput"
+                                placeholder="Enter Telegram ID..."
+                                autocomplete="off"
+                            >
+                            <div style="display: flex; gap: 12px; margin-top: 12px;">
+                                <button class="get-id-btn" id="getIdBtn">Get User ID</button>
+                            </div>
+                        </div>
+                        <div class="regdate-right">
+                            <div class="result-item">
+                                <div class="result-label">Account ID</div>
+                                <div class="result-value" id="accountId">—</div>
+                                <div style="margin-top: 12px;">
+                                    <div class="result-label">Estimated Date</div>
+                                    <div class="result-value" id="estimatedDate">—</div>
+                                    <div class="result-subtitle">(approximate)</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="regdate-results" id="regdateResults">
+                        <div class="result-section">
+                            <div class="result-item">
+                                <div class="result-label">Confidence Interval (±σ)</div>
+                                <div class="result-value" id="confidenceInterval">—</div>
+                                <div style="margin-top: 8px;">
+                                    <div class="result-label">σ (approx.)</div>
+                                    <div class="result-value" id="sigma">— days</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="result-section">
+                            <div class="result-item">
+                                <div class="result-label">Confidence Score</div>
+                                <div class="result-value confidence-score" id="confidenceScore">—%</div>
+                                <div style="margin-top: 8px;">
+                                    <div class="result-label">Nearest Anchor</div>
+                                    <div class="result-value" id="nearestAnchor">—</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Profile Modal -->
+    <div class="modal-overlay" id="modalOverlay">
+        <div class="profile-modal">
+            <button class="close-button" id="closeModal"></button>
+            
+            <div class="profile-header">
+                <div class="profile-avatar" id="profileAvatar">
+                    <img src="" alt="">
+                </div>
+                <div class="profile-main-info">
+                    <div class="profile-name" id="profileName">Loading...</div>
+                    <div class="profile-details" id="profileDetails">Loading...</div>
+                </div>
+            </div>
+            
+            <div class="profile-bio" id="profileBio">Loading bio...</div>
+            
+            <div class="profile-info-item">
+                <span class="info-label">Username:</span>
+                <span class="info-value" id="profileUsername">@username</span>
+            </div>
+            
+            <div class="profile-info-item" id="profileIdItem">
+                <span class="info-label">User ID:</span>
+                <span class="info-value" id="profileId">
+                    <span class="id-loading">
+                        <span class="id-loading-spinner"></span>
+                        Loading...
+                    </span>
+                </span>
+                <a href="https://tg-user.id" target="_blank" style="font-size: 11px; color: #6b7280; text-decoration: none; margin-left: 6px;">
+                    ID from tg-user.id
+                </a>
+            </div>
+            
+            <div class="profile-actions">
+                <span class="profile-id" id="profileIdSmall">t.me/username</span>
+                <span style="color: #e5e7eb;" id="separator">•</span>
+                <button class="check-date-btn" id="checkDateBtn">Join date</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Status Message -->
+    <div class="status-message" id="statusMessage"></div>
+
+    <script>
+        // Initialize Telegram Web App
+        const tg = window.Telegram?.WebApp;
+        if (tg) {
+            tg.ready();
+            tg.expand();
+            tg.enableClosingConfirmation();
+            
+            // Detect platform and add class to body
+            const platform = tg.platform || 'unknown';
+            const isMobile = ['android', 'ios', 'android_x'].includes(platform);
+            
+            if (isMobile) {
+                document.body.classList.add('tg-mobile');
+                // Request fullscreen for mobile
+                if (tg.isFullscreen !== undefined && !tg.isFullscreen) {
+                    tg.requestFullscreen();
+                }
+            } else {
+                document.body.classList.add('tg-desktop');
+            }
+            
+            console.log('Platform detected:', platform, 'Mobile:', isMobile);
+        }
+
+        // Global variables
+        let globalCometTimer = null;
+        let globalCometStartTime = null;
+        let currentMode = 'search';
+        let cometDirection = Math.random() < 0.5 ? 'right' : 'left';
+        let cometInterval;
+        let cometTimeout;
+        let isTransitioning = false;
+        
+        // Elements
+        const searchTab = document.getElementById('searchTab');
+        const regdateTab = document.getElementById('regdateTab');
+        const tabSlider = document.getElementById('tabSlider');
+        const tabSwitcher = document.getElementById('tabSwitcher');
+        const searchModeContent = document.getElementById('searchModeContent');
+        const regdateModeContent = document.getElementById('regdateModeContent');
+        const starsContainer = document.getElementById('starsContainer');
+        const particles = document.getElementById('particles');
+        const transitionStars = document.getElementById('transitionStars');
+
+        // Array for tracking active comets
+        let activeComets = [];
+
+        // Enhanced transition star creation with cosmic wind
+        function createTransitionStars() {
+            transitionStars.innerHTML = '';
+            
+            // Create transition stars
+            for (let i = 0; i < 35; i++) {
+                const star = document.createElement('div');
+                star.className = 'transition-star';
+                
+                const size = Math.random() * 6 + 2;
+                star.style.width = size + 'px';
+                star.style.height = size + 'px';
+                star.style.left = Math.random() * 100 + '%';
+                star.style.top = Math.random() * 100 + '%';
+                star.style.animationDelay = Math.random() * 1.5 + 's';
+                
+                transitionStars.appendChild(star);
+            }
+            
+            // Create cosmic wind streams
+            for (let i = 0; i < 25; i++) {
+                const wind = document.createElement('div');
+                wind.className = 'cosmic-wind';
+                
+                const left = Math.random() * 100;
+                const height = Math.random() * 80 + 60;
+                
+                wind.style.left = left + '%';
+                wind.style.height = height + 'px';
+                wind.style.animationDelay = Math.random() * 1.2 + 's';
+                
+                transitionStars.appendChild(wind);
+            }
+        }
+
+        // Enhanced smooth transition functions with cosmic journey
+        function switchToSearch() {
+            if (currentMode === 'search' || isTransitioning) return;
+            
+            isTransitioning = true;
+            currentMode = 'search';
+            
+            // Disable tab interactions during transition
+            searchTab.classList.add('disabled');
+            regdateTab.classList.add('disabled');
+            tabSwitcher.classList.add('transitioning');
+            
+            // Start enhanced transition effects
+            createTransitionStars();
+            transitionStars.classList.add('active');
+
+            // Add upward cosmic wind direction
+            const windElements = transitionStars.querySelectorAll('.cosmic-wind');
+            setTimeout(() => {
+                windElements.forEach(wind => {
+                    wind.classList.add('up');
+                });
+            }, 150);
+
+            // Start cosmic descent animation (движение вниз)
+            document.body.classList.add('transitioning-to-search');
+            document.body.classList.remove('transitioning-to-regdate');
+            
+            // Update tab visuals
+            tabSlider.classList.remove('regdate');
+            searchTab.classList.add('active');
+            regdateTab.classList.remove('active');
+            
+            // Transition content with earlier fade out
+            setTimeout(() => {
+                regdateModeContent.classList.remove('active');
+                starsContainer.classList.remove('active');
+                particles.classList.remove('hidden');
+                
+                stopComets();
+            }, 175); // Раньше было 1000ms, теперь 300ms
+            
+            setTimeout(() => {
+                searchModeContent.classList.remove('hidden');
+                createParticles();
+            }, 2350); // Увеличил с 800ms до 1400ms для более позднего появления
+            
+            // Complete transition with updated timing
+            setTimeout(() => {
+                transitionStars.classList.remove('active');
+                tabSwitcher.classList.remove('transitioning');
+                searchTab.classList.remove('disabled');
+                regdateTab.classList.remove('disabled');
+                isTransitioning = false;
+            }, 3750); // Увеличил время до 3200ms для соответствия новой длительности
+        }
+
+        function switchToRegdate() {
+            if (currentMode === 'regdate' || isTransitioning) return;
+            
+            isTransitioning = true;
+            currentMode = 'regdate';
+            
+            // Disable tab interactions during transition
+            searchTab.classList.add('disabled');
+            regdateTab.classList.add('disabled');
+            tabSwitcher.classList.add('transitioning');
+            
+            // Start enhanced transition effects
+            createTransitionStars();
+            transitionStars.classList.add('active');
+            
+            // Add upward cosmic wind direction
+            const windElements = transitionStars.querySelectorAll('.cosmic-wind');
+            setTimeout(() => {
+                windElements.forEach(wind => {
+                    wind.classList.add('down');
+                });
+            }, 200);
+            
+            // Start cosmic ascent animation (движение вверх)
+            document.body.classList.add('transitioning-to-regdate');
+            document.body.classList.remove('transitioning-to-search');
+            
+            // Update tab visuals
+            tabSlider.classList.add('regdate');
+            searchTab.classList.remove('active');
+            regdateTab.classList.add('active');
+            
+            // Transition content with earlier fade out
+            setTimeout(() => {
+                searchModeContent.classList.add('hidden');
+                particles.classList.add('hidden');
+            }, 175); // Раньше было 1000ms, теперь 300ms
+            
+            setTimeout(() => {
+                regdateModeContent.classList.add('active');
+                starsContainer.classList.add('active');
+                createStars();
+                
+                // Start global comet timer if not already running
+                if (!globalCometTimer) {
+                    startGlobalCometTimer();
+                }
+                
+                // Check global timer state
+                const currentTime = Date.now();
+                if (globalCometStartTime) {
+                    const elapsed = currentTime - globalCometStartTime;
+                    const cycleTime = 165000;
+                    const timeInCycle = elapsed % cycleTime;
+                    
+                    if (timeInCycle < 150000) {
+                        startCometShower();
+                    }
+                } else {
+                    startCometShower();
+                }
+            }, 2350); // Увеличил с 800ms до 1400ms для более позднего появления
+            
+            // Complete transition with updated timing
+            setTimeout(() => {
+                transitionStars.classList.remove('active');
+                tabSwitcher.classList.remove('transitioning');
+                searchTab.classList.remove('disabled');
+                regdateTab.classList.remove('disabled');
+                isTransitioning = false;
+            }, 3750); // Увеличил время до 3200ms для соответствия новой длительности
+        }
+
+        searchTab.addEventListener('click', switchToSearch);
+        regdateTab.addEventListener('click', switchToRegdate);
+
+        // Comet creation function with distance checking
+        function createComet(direction) {
+            let attempts = 0;
+            let validPosition = false;
+            let left, top;
+            
+            while (!validPosition && attempts < 10) {
+                if (direction === 'right') {
+                    left = -200 - Math.random() * 3000;
+                    top = Math.random() * (window.innerHeight * 0.3) - (window.innerHeight * 1);
+                } else {
+                    left = window.innerWidth + 200 + Math.random() * 3000;
+                    top = Math.random() * (window.innerHeight * 0.3) - (window.innerHeight * 1);
+                }
+                
+                validPosition = true;
+                const minDistance = 400;
+                
+                for (let activeComet of activeComets) {
+                    const distance = Math.sqrt(
+                        Math.pow(left - activeComet.left, 2) + 
+                        Math.pow(top - activeComet.top, 2)
+                    );
+                    
+                    if (distance < minDistance) {
+                        validPosition = false;
+                        break;
+                    }
+                }
+                
+                attempts++;
+            }
+            
+            const comet = document.createElement('div');
+            comet.className = `comet ${direction}`;
+            comet.style.left = left + 'px';
+            comet.style.top = top + 'px';
+            
+            const cometData = { left, top, element: comet };
+            activeComets.push(cometData);
+            
+            starsContainer.appendChild(comet);
+            
+            const animationDuration = 8000 + Math.random() * 6000;
+            comet.style.animationDuration = animationDuration + 'ms';
+            comet.style.animationName = `comet-${direction}`;
+            
+            setTimeout(() => {
+                if (comet.parentNode) {
+                    comet.parentNode.removeChild(comet);
+                }
+                activeComets = activeComets.filter(c => c.element !== comet);
+            }, animationDuration + 500);
+        }
+
+        function startGlobalCometTimer() {
+            if (globalCometTimer) return;
+            
+            console.log('Starting global comet timer...');
+            globalCometStartTime = Date.now();
+            
+            globalCometTimer = setInterval(() => {
+                console.log('Global comet direction change');
+                
+                if (cometInterval) {
+                    clearInterval(cometInterval);
+                    cometInterval = null;
+                }
+                
+                setTimeout(() => {
+                    cometDirection = cometDirection === 'right' ? 'left' : 'right';
+                    console.log('New comet direction:', cometDirection);
+                    
+                    if (currentMode === 'regdate') {
+                        startCometShower();
+                    }
+                }, 15000);
+            }, 150);
+        }
+
+        function startCometShower() {
+            if (cometInterval) clearInterval(cometInterval);
+            
+            console.log('Starting comet shower, direction:', cometDirection);
+            
+            createComet(cometDirection);
+            
+            cometInterval = setInterval(() => {
+                createComet(cometDirection);
+            }, 1);
+        }
+
+        function stopComets() {
+            console.log('Stopping comet shower (but keeping global timer)...');
+            if (cometInterval) {
+                clearInterval(cometInterval);
+                cometInterval = null;
+            }
+        }
+
+        // Create particles
+        function createParticles() {
+            particles.innerHTML = '';
+            
+            for (let i = 0; i < 35; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                
+                const x = Math.random() * 100;
+                const y = Math.random() * 100;
+                
+                particle.style.left = x + '%';
+                particle.style.top = y + '%';
+                particle.style.animationDelay = Math.random() * 15 + 's';
+                particle.style.animationDuration = (15 + Math.random() * 10) + 's';
+                
+                particles.appendChild(particle);
+            }
+        }
+
+        // Create stars
+        function createStars() {
+            starsContainer.innerHTML = '';
+            
+            for (let i = 0; i < 100; i++) {
+                const star = document.createElement('div');
+                star.className = 'star';
+                
+                const size = Math.random() * 3 + 1;
+                star.style.width = size + 'px';
+                star.style.height = size + 'px';
+                star.style.left = Math.random() * 100 + '%';
+                star.style.top = Math.random() * 100 + '%';
+                star.style.animationDelay = Math.random() * 3 + 's';
+                star.style.animationDuration = (2 + Math.random() * 4) + 's';
+                
+                starsContainer.appendChild(star);
+            }
+        }
+
+        // Matrix system - completely fixed
+        function createMatrixField(element, format) {
+            let matrixInterval;
+            let isActive = true;
+            let isAnimating = false;
+            let currentMode = 'normal';
+            
+            const patterns = {
+                'account_id': () => Array(10).fill(0).map(() => Math.floor(Math.random() * 10)).join(''),
+                'date': () => {
+                    const dd = String(Math.floor(Math.random() * 28) + 1).padStart(2, '0');
+                    const mm = String(Math.floor(Math.random() * 12) + 1).padStart(2, '0');
+                    const yyyy = String(1990 + Math.floor(Math.random() * 34));
+                    return `${dd}.${mm}.${yyyy}`;
+                },
+                'date_range': () => {
+                    const dd1 = String(Math.floor(Math.random() * 28) + 1).padStart(2, '0');
+                    const mm1 = String(Math.floor(Math.random() * 12) + 1).padStart(2, '0');
+                    const yyyy1 = String(1990 + Math.floor(Math.random() * 34));
+                    const dd2 = String(Math.floor(Math.random() * 28) + 1).padStart(2, '0');
+                    const mm2 = String(Math.floor(Math.random() * 12) + 1).padStart(2, '0');
+                    const yyyy2 = String(1990 + Math.floor(Math.random() * 34));
+                    return `${dd1}.${mm1}.${yyyy1} — ${dd2}.${mm2}.${yyyy2}`;
+                },
+                'number_3': () => String(Math.floor(Math.random() * 1000)),
+                'anchor': () => {
+                    const id = Array(8).fill(0).map(() => Math.floor(Math.random() * 10)).join('');
+                    const yyyy = String(1990 + Math.floor(Math.random() * 34));
+                    const mm = String(Math.floor(Math.random() * 12) + 1).padStart(2, '0');
+                    const dd = String(Math.floor(Math.random() * 28) + 1).padStart(2, '0');
+                    return `ID ${id} — ${yyyy}-${mm}-${dd}`;
+                }
+            };
+            
+            function resetElement() {
+                isActive = true;
+                element.dataset.hasRealValue = 'false';
+                element.style.opacity = '0.8';
+                if (element.id === 'confidenceScore') {
+                    element.style.color = '#1f2937';
+                }
+            }
+            
+            function startMatrix(mode = 'normal') {
+                if (matrixInterval) clearInterval(matrixInterval);
+                
+                currentMode = mode;
+                let interval;
+                
+                if (mode === 'input') {
+                    interval = 33;
+                } else if (mode === 'empty') {
+                    interval = 500;
+                } else {
+                    interval = 500;
+                }
+                
+                matrixInterval = setInterval(() => {
+                    if (element.dataset.hasRealValue === 'true' || isAnimating) {
+                        return;
+                    }
+                    
+                    const pattern = patterns[format];
+                    if (pattern && isActive) {
+                        element.textContent = pattern();
+                        element.style.opacity = '0.8';
+                        
+                        if (mode === 'empty' && element.id === 'confidenceScore') {
+                            element.style.color = '#1f2937';
+                        }
+                    }
+                }, interval);
+            }
+            
+            resetElement();
+            startMatrix('normal');
+            
+            return {
+                stop: () => {
+                    isActive = false;
+                    clearInterval(matrixInterval);
+                },
+                
+                startInputMode: () => {
+                    if (!isAnimating) {
+                        resetElement();
+                        startMatrix('input');
+                    }
+                },
+                
+                startEmptyMode: () => {
+                    const waitForAnimation = () => {
+                        if (isAnimating) {
+                            setTimeout(waitForAnimation, 100);
+                        } else {
+                            resetElement();
+                            startMatrix('empty');
+                        }
+                    };
+                    waitForAnimation();
+                },
+                
+                setAnimating: (animating) => {
+                    isAnimating = animating;
+                    if (!animating) {
+                        resetElement();
+                    }
+                }
+            };
+        }
+
+        // Color scheme for Confidence Score
+        function getConfidenceColor(score) {
+            if (score >= 80) return '#10b981';
+            if (score >= 50) return '#f59e0b';
+            return '#ef4444';
+        }
+
+        let matrixFields = [];
+
+        // RegDate functionality
+        const ANCHORS = [
+            { id: 10000000, date: '2013-08-01' },
+            { id: 50000000, date: '2014-11-15' },
+            { id: 100000000, date: '2015-06-01' },
+            { id: 300000000, date: '2016-11-01' },
+            { id: 700000000, date: '2018-06-01' },
+            { id: 1000000000, date: '2019-12-01' },
+            { id: 1500000000, date: '2020-07-01' },
+            { id: 2500000000, date: '2021-06-01' },
+            { id: 3500000000, date: '2021-12-01' },
+            { id: 5000000000, date: '2022-11-01' },
+            { id: 5782696163, date: '2022-11-22' },
+            { id: 6500000000, date: '2023-05-01' },
+            { id: 7800000000, date: '2023-10-01' },
+            { id: 9200000000, date: '2024-08-01' },
+            { id: 9900000000, date: '2024-12-01' }
+        ];
+
+        function toEpochDays(iso) { 
+            return Math.floor(new Date(iso + 'T00:00:00Z').getTime() / (1000 * 60 * 60 * 24)); 
+        }
+        
+        function fromEpochDays(days) { 
+            const d = new Date(days * 24 * 60 * 60 * 1000); 
+            const yy = d.getUTCFullYear(); 
+            const mm = String(d.getUTCMonth() + 1).padStart(2, '0'); 
+            const dd = String(d.getUTCDate()).padStart(2, '0'); 
+            return `${dd}.${mm}.${yy}`; 
+        }
+
+        const anchors = ANCHORS.slice().map(a => ({ 
+            id: Number(a.id), 
+            days: toEpochDays(a.date), 
+            iso: a.date 
+        })).sort((x, y) => x.id - y.id);
+
+        function buildGlobalRegression(points) {
+            const xs = points.map(p => Math.log(p.id));
+            const ys = points.map(p => p.days);
+            const n = xs.length;
+            const xMean = xs.reduce((s, v) => s + v, 0) / n;
+            const yMean = ys.reduce((s, v) => s + v, 0) / n;
+            let num = 0, den = 0;
+            for (let i = 0; i < n; i++) { 
+                num += (xs[i] - xMean) * (ys[i] - yMean); 
+                den += (xs[i] - xMean) ** 2; 
+            }
+            const slope = num / den; 
+            const intercept = yMean - slope * xMean;
+            const residuals = ys.map((y, i) => y - (slope * xs[i] + intercept));
+            const rss = residuals.reduce((s, r) => s + r * r, 0);
+            const variance = rss / Math.max(1, n - 2);
+            const stdDays = Math.sqrt(variance);
+            return { slope, intercept, stdDays };
+        }
+
+        const GLOBAL_REG = buildGlobalRegression(anchors);
+
+        function estimateById(id) {
+            id = Number(id);
+            if (!isFinite(id) || id <= 0) return null;
+            
+            if (id <= anchors[0].id) {
+                const a = anchors[0];
+                const b = anchors[1];
+                return interpInLog(a, b, id);
+            }
+            
+            for (let i = 0; i < anchors.length - 1; i++) {
+                const a = anchors[i]; 
+                const b = anchors[i + 1];
+                if (id >= a.id && id <= b.id) {
+                    return interpInLog(a, b, id);
+                }
+            }
+            
+            const tail = anchors[anchors.length - 1];
+            const last = anchors[anchors.length - 2];
+            return interpInLog(last, tail, id);
+        }
+
+        function interpInLog(a, b, id) {
+            const la = Math.log(a.id); 
+            const lb = Math.log(b.id); 
+            const lx = Math.log(id);
+            const t = (lx - la) / (lb - la);
+            const estDays = Math.round(a.days + t * (b.days - a.days));
+            
+            const logDist = Math.min(Math.abs(lx - la), Math.abs(lb - lx));
+            const confidence = Math.max(2, Math.round(100 - logDist * 50));
+            
+            const localGapDays = Math.abs(b.days - a.days);
+            const sigma = Math.round(Math.max(GLOBAL_REG.stdDays, localGapDays * (1 - Math.exp(-Math.abs(t) * 3)) * 0.5));
+            const low = estDays - sigma; 
+            const high = estDays + sigma;
+            
+            const nearest = (Math.abs(id - a.id) < Math.abs(id - b.id)) ? a : b;
+            
+            return { 
+                id, 
+                estDays, 
+                iso: fromEpochDays(estDays), 
+                sigma, 
+                interval: { low, high }, 
+                confidence, 
+                nearest 
+            };
+        }
+
+        function animateNumber(element, finalValue, callback, duration = 2000) {
+            const chars = finalValue.toString().split('');
+            
+            element.style.opacity = '0';
+            element.style.transform = 'scale(0.98)';
+            
+            setTimeout(() => {
+                element.style.opacity = '0.8';
+                element.style.transform = 'scale(1)';
+                
+                const tempSpans = chars.map(() => {
+                    const span = document.createElement('span');
+                    span.className = 'matrix-number';
+                    span.textContent = Math.floor(Math.random() * 10);
+                    return span;
+                });
+                
+                element.innerHTML = '';
+                tempSpans.forEach(span => element.appendChild(span));
+                
+                const animationSteps = 60;
+                const stepDuration = duration / animationSteps;
+                let currentStep = 0;
+                
+                const interval = setInterval(() => {
+                    tempSpans.forEach((span, index) => {
+                        const progress = currentStep / animationSteps;
+                        const shouldReveal = progress > (index / chars.length);
+                        
+                        if (shouldReveal) {
+                            span.textContent = chars[index];
+                            span.classList.remove('flickering');
+                        } else {
+                            span.textContent = Math.floor(Math.random() * 10);
+                            span.classList.add('flickering');
+                        }
+                    });
+                    
+                    currentStep++;
+                    if (currentStep > animationSteps) {
+                        clearInterval(interval);
+                        tempSpans.forEach((span, index) => {
+                            span.textContent = chars[index];
+                            span.classList.remove('flickering');
+                        });
+                        if (callback) callback();
+                    }
+                }, stepDuration);
+                
+            }, 125);
+        }
+
+        // RegDate input handling
+        const regInput = document.getElementById('regInput');
+        const accountId = document.getElementById('accountId');
+        const estimatedDate = document.getElementById('estimatedDate');
+        const regdateResults = document.getElementById('regdateResults');
+        const confidenceInterval = document.getElementById('confidenceInterval');
+        const sigma = document.getElementById('sigma');
+        const confidenceScore = document.getElementById('confidenceScore');
+        const nearestAnchor = document.getElementById('nearestAnchor');
+
+        let regSearchTimeout;
+
+        regInput.addEventListener('input', () => {
+            const raw = regInput.value.trim();
+            
+            if (!raw) {
+                clearTimeout(regSearchTimeout);
+                matrixFields.forEach(field => field.startEmptyMode());
+                return;
+            }
+            
+            matrixFields.forEach(field => field.startInputMode());
+            
+            clearTimeout(regSearchTimeout);
+            regSearchTimeout = setTimeout(() => {
+                const digits = raw.replace(/\D/g, '');
+                if (!digits) return;
+                
+                const id = Number(digits);
+                const result = estimateById(id);
+                
+                if (!result) return;
+                
+                matrixFields.forEach(field => field.stop());
+                matrixFields.forEach(field => field.setAnimating(true));
+                
+                const scoreColor = getConfidenceColor(result.confidence);
+                confidenceScore.style.color = scoreColor;
+                
+                animateNumber(accountId, result.id, () => {
+                    accountId.dataset.hasRealValue = 'true';
+                });
+                animateNumber(estimatedDate, result.iso, () => {
+                    estimatedDate.dataset.hasRealValue = 'true';
+                });
+                animateNumber(confidenceInterval, `${fromEpochDays(result.interval.low)} — ${fromEpochDays(result.interval.high)}`, () => {
+                    confidenceInterval.dataset.hasRealValue = 'true';
+                });
+                animateNumber(sigma, result.sigma, () => {
+                    sigma.dataset.hasRealValue = 'true';
+                });
+                
+                animateNumber(confidenceScore, result.confidence, () => {
+                    confidenceScore.dataset.hasRealValue = 'true';
+                    const finalColor = getConfidenceColor(result.confidence);
+                    confidenceScore.style.color = finalColor;
+                    
+                    matrixFields.forEach(field => field.setAnimating(false));
+                });
+                
+                animateNumber(nearestAnchor, `ID ${result.nearest.id} — ${result.nearest.iso}`, () => {
+                    nearestAnchor.dataset.hasRealValue = 'true';
+                });
+            }, 500);
+        });
+
+        // Initialize matrix fields
+        function initializeMatrixFields() {
+            const accountIdField = createMatrixField(accountId, 'account_id');
+            const estimatedDateField = createMatrixField(estimatedDate, 'date');
+            const confidenceIntervalField = createMatrixField(confidenceInterval, 'date_range');
+            const sigmaField = createMatrixField(sigma, 'number_3');
+            const confidenceScoreField = createMatrixField(confidenceScore, 'number_3');
+            const nearestAnchorField = createMatrixField(nearestAnchor, 'anchor');
+            
+            accountIdField.element = accountId;
+            estimatedDateField.element = estimatedDate;
+            confidenceIntervalField.element = confidenceInterval;
+            sigmaField.element = sigma;
+            confidenceScoreField.element = confidenceScore;
+            nearestAnchorField.element = nearestAnchor;
+            
+            matrixFields = [
+                accountIdField,
+                estimatedDateField,
+                confidenceIntervalField,
+                sigmaField,
+                confidenceScoreField,
+                nearestAnchorField
+            ];
+        }
+
+        // Search functionality
+        const searchInput = document.getElementById('searchInput');
+        const searchBtn = document.getElementById('searchBtn');
+        const searchAvatar = document.getElementById('searchAvatar');
+        const modalOverlay = document.getElementById('modalOverlay');
+        const closeModal = document.getElementById('closeModal');
+        const statusMessage = document.getElementById('statusMessage');
+        const checkDateBtn = document.getElementById('checkDateBtn');
+
+        let searchTimeout;
+        let currentUser = null;
+        let lastSearch = '';
+        let isLoading = false;
+        let isSearching = false;
+        let isDebouncing = false;
+
+        function showStatus(message, type = 'info') {
+            statusMessage.textContent = message;
+            statusMessage.className = `status-message show ${type}`;
+            setTimeout(() => {
+                statusMessage.classList.remove('show');
+            }, 3000);
+        }
+
+        function updateSearchAvatar(state, userData = null) {
+            switch(state) {
+                case 'empty':
+                    searchAvatar.className = 'user-avatar deleted';
+                    searchAvatar.innerHTML = `
+                        <svg class="deleted-icon" xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>
+                            <path d='M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2'></path>
+                            <circle cx='12' cy='7' r='4'></circle>
+                        </svg>`;
+                    searchBtn.disabled = true;
+                    break;
+                    
+                case 'loading':
+                    searchAvatar.className = 'user-avatar loading';
+                    searchAvatar.innerHTML = '<div class="loading-icon"></div>';
+                    searchBtn.disabled = true;
+                    break;
+                    
+                case 'not_found':
+                    searchAvatar.className = 'user-avatar deleted';
+                    searchAvatar.innerHTML = `
+                        <svg class="deleted-icon" xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>
+                            <path d='M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2'></path>
+                            <circle cx='12' cy='7' r='4'></circle>
+                        </svg>`;
+                    searchBtn.disabled = false;
+                    break;
+                    
+                case 'error':
+                    searchAvatar.className = 'user-avatar error';
+                    searchAvatar.innerHTML = '<span class="error-icon">&times;</span>';
+                    searchBtn.disabled = false;
+                    break;
+                    
+                case 'found':
+                    if (userData.photo) {
+                        searchAvatar.className = 'user-avatar has-image';
+                        searchAvatar.innerHTML = `<img src="${userData.photo}" alt="${userData.first_name}" onerror="this.parentElement.innerHTML='<svg class=deleted-icon xmlns=http://www.w3.org/2000/svg width=24 height=24 viewBox=0 0 24 24 fill=none stroke=white stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d=M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2></path><circle cx=12 cy=7 r=4></circle></svg>'; this.parentElement.className='user-avatar no-photo';">`;
+                    } else {
+                        searchAvatar.className = 'user-avatar no-photo';
+                        searchAvatar.innerHTML = `
+                            <svg class="deleted-icon" xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>
+                                <path d='M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2'></path>
+                                <circle cx='12' cy='7' r='4'></circle>
+                            </svg>`;
+                    }
+                    searchBtn.disabled = false;
+                    break;
+            }
+        }
+
+        async function getUserIdFromAPI(username) {
+            const cleanUsername = username.replace(/^@/, '');
+            const cacheKey = `userid_${cleanUsername}`;
+
+            try {
+                const cachedId = localStorage.getItem(cacheKey);
+                if (cachedId && cachedId !== 'null') {
+                    return cachedId;
+                }
+            } catch (e) {
+                console.log('localStorage недоступен');
+            }
+
+            try {
+                const response = await fetch(`https://telescop-api.asatswarb.workers.dev/?username=${cleanUsername}`);
+
+                if (response.ok) {
+                    const data = await response.json();
+                    let userId = null;
+                    if (data.user_id) {
+                        userId = data.user_id.toString();
+                    } else if (data.id) {
+                        userId = data.id.toString();
+                    } else if (data.userId) {
+                        userId = data.userId.toString();
+                    }
+
+                    if (userId) {
+                        try {
+                            localStorage.setItem(cacheKey, userId);
+                        } catch (e) {}
+                    }
+
+                    return userId;
+                }
+
+                return null;
+            } catch (error) {
+                return null;
+            }
+        }
+
+        async function searchTelegramUser(username) {
+            if (!username || isSearching) {
+                if (!username) {
+                    updateSearchAvatar('empty');
+                    currentUser = null;
+                }
+                return;
+            }
+            
+            isSearching = true;
+            updateSearchAvatar('loading');
+            isLoading = true;
+            
+            try {
+                const user = await getTelegramUserInfo(username);
+                
+                if (user) {
+                    currentUser = user;
+                    updateSearchAvatar('found', user);
+                    if (tg?.HapticFeedback) {
+                        tg.HapticFeedback.selectionChanged();
+                    }
+                    showStatus(`Found: ${user.first_name}`, 'success');
+                } else {
+                    currentUser = null;
+                    updateSearchAvatar('not_found');
+                    showStatus('User not found', 'error');
+                }
+            } catch (error) {
+                console.error('Search error:', error);
+                currentUser = null;
+                updateSearchAvatar('not_found');
+                showStatus('Search error', 'error');
+            } finally {
+                isLoading = false;
+                isSearching = false;
+            }
+        }
+
+        async function getTelegramUserInfo(username) {
+            const cleanUsername = username.replace(/^@/, '');
+            
+            const corsProxies = [
+                {
+                    url: 'https://api.allorigins.win/get?url=',
+                    parseResponse: async (response) => {
+                        const data = await response.json();
+                        return data.contents;
+                    }
+                },
+                {
+                    url: 'https://corsproxy.io/?',
+                    parseResponse: async (response) => {
+                        return await response.text();
+                    }
+                }
+            ];
+            
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 8000);
+            
+            try {
+                for (const proxy of corsProxies) {
+                    try {
+                        const url = `${proxy.url}${encodeURIComponent(`https://t.me/${cleanUsername}`)}`;
+                        
+                        const response = await fetch(url, {
+                            method: 'GET',
+                            headers: {
+                                'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+                            },
+                            signal: controller.signal
+                        });
+                        
+                        if (response.ok) {
+                            const html = await proxy.parseResponse(response);
+                            
+                            const user = parseProfileFromHTML(html, cleanUsername);
+                            if (user && !user.isMainPage) {
+                                clearTimeout(timeoutId);
+                                return user;
+                            } else if (user && user.isMainPage) {
+                                clearTimeout(timeoutId);
+                                return null;
+                            }
+                        }
+                    } catch (error) {
+                        if (error.name === 'AbortError') {
+                            break;
+                        }
+                        continue;
+                    }
+                }
+                
+                clearTimeout(timeoutId);
+                return null;
+            } catch (error) {
+                clearTimeout(timeoutId);
+                throw error;
+            }
+        }
+
+        function parseProfileFromHTML(html, username) {
+            try {
+                const isMainPage = html.includes('Telegram — a new era of messaging') ||
+                                 html.includes('Telegram — a new era of messaging') ||
+                                 html.includes('Fast. Secure. Powerful.');
+
+                if (isMainPage) {
+                    return { isMainPage: true };
+                }
+
+                const hasRealProfile = html.includes('tgme_page_photo') || 
+                                     html.includes('tgme_page_title') ||
+                                     html.includes('profile_photo');
+
+                if (!hasRealProfile) {
+                    const isNonExistentUser = html.includes('If you have <strong>Telegram</strong>, you can contact') ||
+                                            html.includes('If you have **Telegram**, you can contact');
+
+                    if (isNonExistentUser) {
+                        return null;
+                    }
+                    return null;
+                }
+
+                const titleMatch = html.match(/<meta[^>]*property=["']og:title["'][^>]*content=["']([^"']*?)["']/i);
+                const descMatch = html.match(/<meta[^>]*property=["']og:description["'][^>]*content=["']([^"']*?)["']/i);
+                const imageMatch = html.match(/<meta[^>]*property=["']og:image["'][^>]*content=["']([^"']*?)["']/i);
+
+                let title = '';
+                let description = '';
+                let image = '';
+
+                if (titleMatch && titleMatch[1]) {
+                    title = titleMatch[1];
+                }
+
+                if (descMatch && descMatch[1]) {
+                    description = descMatch[1];
+                }
+
+                if (imageMatch && imageMatch[1]) {
+                    image = imageMatch[1];
+                }
+
+                if (title && title.trim() && title !== 'Telegram') {
+                    const cleanTitle = decodeHtmlEntities(title.trim());
+                    const cleanDesc = decodeHtmlEntities(description.trim());
+
+                    const nameParts = cleanTitle.split(' ');
+                    const first_name = nameParts[0] || username;
+                    const last_name = nameParts.slice(1).join(' ') || '';
+
+                    let type = 'private';
+                    let memberCount = null;
+                    const lowDesc = cleanDesc.toLowerCase();
+                    const lowTitle = cleanTitle.toLowerCase();
+
+                    const subscribersMatch = cleanDesc.match(/(\d+(?:[\s,]?\d+)*)\s*subscribers?/i) ||
+                                           html.match(/(\d+(?:[\s,]?\d+)*)\s*subscribers?/i);
+                    const membersMatch = cleanDesc.match(/(\d+(?:[\s,]?\d+)*)\s*members?/i) ||
+                                       html.match(/(\d+(?:[\s,]?\d+)*)\s*members?/i);
+                    const onlineMatch = html.match(/(\d+(?:[\s,]?\d+)*)\s*online/i);
+
+                    const isBotByButton = html.includes('Start Bot') || html.includes('start bot');
+                    const isBotByUsername = username.toLowerCase().endsWith('bot');
+
+                    if (isBotByButton || isBotByUsername) {
+                        type = 'bot';
+                    } else if (subscribersMatch) {
+                        type = 'channel';
+                        memberCount = subscribersMatch[1].replace(/[\s,]/g, '');
+                    } else if (membersMatch) {
+                        type = 'group';
+                        memberCount = membersMatch[1].replace(/[\s,]/g, '');
+                    } else if (lowDesc.includes('channel') || lowDesc.includes('канал')) {
+                        type = 'channel';
+                    } else if (lowDesc.includes('group') || lowDesc.includes('группа') || onlineMatch) {
+                        type = 'group';
+                    }
+
+                    let profilePhoto = image;
+                    if (!image || image.includes('telegram.org') || image.includes('static') || image === '') {
+                        profilePhoto = null;
+                    }
+
+                    return {
+                        first_name,
+                        last_name,
+                        username: username,
+                        bio: cleanDesc || 'No description available',
+                        type,
+                        memberCount,
+                        photo: profilePhoto,
+                        is_verified: cleanTitle.includes('✓') || cleanDesc.includes('verified'),
+                        isMainPage: false
+                    };
+                }
+
+                return null;
+            } catch (error) {
+                console.error('Parse error:', error);
+                return null;
+            }
+        }
+
+        function decodeHtmlEntities(text) {
+            const textarea = document.createElement('textarea');
+            textarea.innerHTML = text;
+            return textarea.value;
+        }
+
+        function formatMemberCount(count) {
+            if (!count) return '';
+
+            const num = parseInt(count);
+            if (num >= 1000000) {
+                return (num / 1000000).toFixed(1).replace('.0', '') + 'M';
+            } else if (num >= 1000) {
+                return (num / 1000).toFixed(1).replace('.0', '') + 'K';
+            }
+            return num.toLocaleString();
+        }
+
+        function performSearch() {
+            const query = searchInput.value.trim().replace(/^@/, '');
+
+            if (query === lastSearch || isSearching) return;
+
+            clearTimeout(searchTimeout);
+
+            if (!query) {
+                updateSearchAvatar('empty');
+                currentUser = null;
+                lastSearch = '';
+                isDebouncing = false;
+                return;
+            }
+
+            isDebouncing = true;
+            searchBtn.disabled = true;
+
+            searchTimeout = setTimeout(() => {
+                if (query === searchInput.value.trim().replace(/^@/, '')) {
+                    lastSearch = query;
+                    isDebouncing = false;
+                    searchTelegramUser(query);
+                } else {
+                    isDebouncing = false;
+                    if (currentUser) {
+                        searchBtn.disabled = false;
+                    }
+                }
+            }, 750);
+        }
+
+        async function loadUserIdInModal(username) {
+            const profileIdElement = document.getElementById('profileId');
+
+            profileIdElement.innerHTML = `
+                <span class="id-loading">
+                    <span class="id-loading-spinner"></span>
+                    Loading ID...
+                </span>
+            `;
+
+            try {
+                const userId = await getUserIdFromAPI(username);
+
+                if (userId) {
+                    profileIdElement.innerHTML = userId;
+                    if (currentUser) {
+                        currentUser.id = userId;
+                    }
+                } else {
+                    profileIdElement.innerHTML = '<span style="color: #1f2937;">ID not found</span>';
+                }
+            } catch (error) {
+                console.error('Error loading user ID:', error);
+                profileIdElement.innerHTML = '<span style="color: #ef4444;">ID load error</span>';
+            }
+        }
+
+        function showProfile() {
+            if (isLoading || isSearching) {
+                showStatus('Search in progress...', 'info');
+                return;
+            }
+
+            if (isDebouncing) {
+                showStatus('Wait for input to complete...', 'info');
+                return;
+            }
+
+            if (!currentUser) {
+                updateSearchAvatar('error');
+                showStatus('Profile not found', 'error');
+                if (tg?.HapticFeedback) {
+                    tg.HapticFeedback.notificationOccurred('error');
+                }
+                return;
+            }
+
+            if (currentUser.photo) {
+                document.getElementById('profileAvatar').innerHTML = `<img src="${currentUser.photo}" alt="${currentUser.first_name}" onerror="this.parentElement.innerHTML='<svg xmlns=http://www.w3.org/2000/svg width=60 height=60 viewBox=0 0 24 24 fill=none stroke=currentColor stroke-width=1.5 stroke-linecap=round stroke-linejoin=round style=color:white><path d=M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2></path><circle cx=12 cy=7 r=4></circle></svg>'; this.parentElement.style.background='linear-gradient(135deg, #7dd3fc 0%, #2563eb 100%)'; this.parentElement.style.display='flex'; this.parentElement.style.alignItems='center'; this.parentElement.style.justifyContent='center';">`;
+            } else {
+                document.getElementById('profileAvatar').innerHTML = `
+                    <svg xmlns='http://www.w3.org/2000/svg' width='60' height='60' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' style='color: white'>
+                        <path d='M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2'></path>
+                        <circle cx='12' cy='7' r='4'></circle>
+                    </svg>`;
+                document.getElementById('profileAvatar').style.background = 'linear-gradient(135deg, #7dd3fc 0%, #2563eb 100%)';
+                document.getElementById('profileAvatar').style.display = 'flex';
+                document.getElementById('profileAvatar').style.alignItems = 'center';
+                document.getElementById('profileAvatar').style.justifyContent = 'center';
+            }
+            
+            document.getElementById('profileName').textContent = `${currentUser.first_name} ${currentUser.last_name || ''}`.trim();
+            
+            let details = [];
+            if (currentUser.is_verified) details.push('✓ Verified');
+            
+            if (currentUser.type === 'bot') {
+                details.push('Bot');
+            } else if (currentUser.type === 'channel') {
+                let channelInfo = 'Channel';
+                if (currentUser.memberCount) {
+                    const formattedCount = formatMemberCount(currentUser.memberCount);
+                    channelInfo += ` • ${formattedCount} subscribers`;
+                }
+                details.push(channelInfo);
+            } else if (currentUser.type === 'group') {
+                let groupInfo = 'Group';
+                if (currentUser.memberCount) {
+                    const formattedCount = formatMemberCount(currentUser.memberCount);
+                    groupInfo += ` • ${formattedCount} members`;
+                }
+                details.push(groupInfo);
+            }
+            
+            document.getElementById('profileDetails').textContent = details.join(' • ') || 'User';
+            
+            const bioText = currentUser.bio && currentUser.bio !== 'No description available' 
+                ? `Bio: ${currentUser.bio}` 
+                : 'Bio: No description available';
+            document.getElementById('profileBio').textContent = bioText;
+            
+            document.getElementById('profileUsername').textContent = `@${currentUser.username}`;
+            document.getElementById('profileIdSmall').textContent = `t.me/${currentUser.username}`;
+            
+            const separator = document.getElementById('separator');
+            if (currentUser.type === 'channel' || currentUser.type === 'group' || currentUser.type === 'bot') {
+                checkDateBtn.style.display = 'none';
+                separator.style.display = 'none';
+            } else {
+                checkDateBtn.style.display = 'block';
+                separator.style.display = 'none';
+            }
+            
+            modalOverlay.classList.add('show');
+            
+            loadUserIdInModal(currentUser.username);
+            
+            if (tg?.HapticFeedback) {
+                tg.HapticFeedback.impactOccurred('light');
+            }
+            
+            showStatus('Profile loaded!', 'success');
+        }
+
+        // Events
+        searchBtn.addEventListener('click', showProfile);
+        
+        searchInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                if (currentUser && !isLoading && !isSearching && !isDebouncing) {
+                    showProfile();
+                } else if (!isLoading && !isSearching && !isDebouncing) {
+                    const query = searchInput.value.trim().replace(/^@/, '');
+                    if (query) {
+                        clearTimeout(searchTimeout);
+                        lastSearch = query;
+                        searchTelegramUser(query);
+                    }
+                }
+            }
+        });
+
+        searchInput.addEventListener('input', (e) => {
+            const currentValue = e.target.value.trim().replace(/^@/, '');
+            
+            if (!currentValue) {
+                clearTimeout(searchTimeout);
+                updateSearchAvatar('empty');
+                currentUser = null;
+                lastSearch = '';
+                isSearching = false;
+                isDebouncing = false;
+                return;
+            }
+            
+            if (currentValue !== lastSearch && !isSearching) {
+                performSearch();
+            }
+        });
+
+        searchInput.addEventListener('focus', () => {
+            const query = searchInput.value.trim().replace(/^@/, '');
+            if (query && query !== lastSearch && !isSearching) {
+                performSearch();
+            }
+        });
+
+        closeModal.addEventListener('click', () => {
+            modalOverlay.classList.remove('show');
+        });
+
+        modalOverlay.addEventListener('click', (e) => {
+            if (e.target === modalOverlay) {
+                modalOverlay.classList.remove('show');
+            }
+        });
+
+        checkDateBtn.addEventListener('click', () => {
+            showStatus('Registration date analysis... Coming soon!', 'info');
+            if (tg?.HapticFeedback) {
+                tg.HapticFeedback.notificationOccurred('warning');
+            }
+        });
+
+        // Get User ID button handler
+        const getIdBtn = document.getElementById('getIdBtn');
+        getIdBtn.addEventListener('click', () => {
+            switchToSearch();
+        });
+
+        // Initialize
+        createParticles();
+        updateSearchAvatar('empty');
+        initializeMatrixFields(); 
+        
+        if (tg) {
+            tg.onEvent('themeChanged', () => {
+                console.log('Theme changed:', tg.colorScheme);
+            });
+        }
+
+        setTimeout(() => {
+            showStatus('Enter username to search profile', 'info');
+        }, 1000);
+    </script>
+</body>
+</html>
